@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Lumière & FAQ - Cobot280Pi</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-image: url('https://i.pinimg.com/736x/fb/f3/cd/fbf3cd2b958a424de6b064932a18af55.jpg');
+            background-size: cover;
+            background-attachment: fixed;
+            background-position: center;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-gap: 20px;
+        }
+
+        h1 {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .sensor-box, .history-box, .chat-box {
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            margin-top: 0;
+        }
+
+        .sensor-level {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #e74c3c;
+            margin: 15px 0;
+            text-align: center;
+        }
+
+        .sensor-value {
+            font-size: 1.2em;
+            color: #7f8c8d;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.3s;
+            display: block;
+            margin: 0 auto;
+        }
+
+        button:hover {
+            background-color: #2980b9;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+
+        tr:hover {
+            background-color: #e6f7ff;
+        }
+
+        #chat-log {
+            height: 200px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+
+        #chat-input {
+            width: calc(100% - 90px);
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-right: 10px;
+        }
+
+        #chat-send {
+            display: inline-block;
+            width: 70px;
+        }
+
+        .input-group {
+            display: flex;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌞 IoT Lumière & FAQ</h1>
+        <div class="sensor-box">
+            <h2>État du Capteur</h2>
+            <div id="sensor-level" class="sensor-level">Lecture en cours...</div>
+            <div id="sensor-value" class="sensor-value"></div>
+            <button id="refresh-btn">🔄 Rafraîchir</button>
+        </div>
+        <div class="history-box">
+            <h2>Historique des Lectures</h2>
+            <table id="history-table">
+                <thead>
+                    <tr><th>Date/Heure</th><th>Niveau</th><th>Valeur</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div class="chat-box">
+            <h2>Assistant (NLP)</h2>
+            <div id="chat-log"></div>
+            <div class="input-group">
+                <input id="chat-input" type="text" placeholder="Posez une question...">
+                <button id="chat-send">Envoyer</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sensor reading
+        function refreshSensor() {
+            fetch("/api/sensor")
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById("sensor-level").textContent = data.level;
+                    document.getElementById("sensor-value").textContent = `Valeur brute : ${data.value}`;
+                    loadHistory();
+                });
+        }
+        document.getElementById("refresh-btn").onclick = refreshSensor;
+
+        // Load sensor history
+        function loadHistory() {
+            fetch("/api/history")
+                .then(res => res.json())
+                .then(data => {
+                    const tbody = document.querySelector("#history-table tbody");
+                    tbody.innerHTML = "";
+                    data.forEach(row => {
+                        let date = new Date(row.timestamp);
+                        let fmt = date.toLocaleString("fr-FR", { hour12: false });
+                        tbody.innerHTML += `<tr><td>${fmt}</td><td>${row.level}</td><td>${row.value}</td></tr>`;
+                    });
+                });
+        }
+
+        // Chat/NLP
+        function sendChat() {
+            const input = document.getElementById("chat-input");
+            const msg = input.value.trim();
+            if (msg === "") return;
+            const log = document.getElementById("chat-log");
+            log.innerHTML += `<div><b>Vous:</b> ${msg}</div>`;
+            fetch("/api/nlp", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({message: msg})
+            })
+            .then(res => res.json())
+            .then(data => {
+                log.innerHTML += `<div><b>Bot:</b> ${data.answer}</div>`;
+                log.scrollTop = log.scrollHeight;
+            });
+            input.value = "";
+        }
+        document.getElementById("chat-send").onclick = sendChat;
+        document.getElementById("chat-input").addEventListener("keydown", e => {
+            if (e.key === "Enter") sendChat();
+        });
+
+        // Init
+        refreshSensor();
+    </script>
+</body>
+</html>
